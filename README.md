@@ -9,15 +9,15 @@ Storedog is a Dockerized e-commerce site used primarily in labs run at [learn.da
 - **Postgres**: A Postgres database that stores the product catalog and order data, as well as the Discount service's data.
 - **Nginx**: A reverse proxy that routes requests to the appropriate service. Also known as `service-proxy`. 
 - **DBM**: An optional Python service that runs a long-running query to demonstrate Database Monitoring. See [the DBM service's README](./services/dbm/README.md) for details on how to run this service.
-- **The Datadog Agent**: collects metrics and traces from the other services and sends them to Datadog.
-- **Puppeteer**: A Node.js service that runs a headless browser to generate RUM data for the frontend.
+- **The OpenTelemetry Collector**: collects traces, metrics and logs from the other services and exports them to Dash0.
+- **Puppeteer**: A Node.js service that runs a headless browser to generate browser telemetry for the frontend.
 
 > [!NOTE]
 > This application is built and tested to run within [Datadog Learning Center](https://learn.datadoghq.com/) lab environments. This application can be run outside of the Datadog Learning Center lab environments, but some features may not work as expected. 
 > 
 > This documentation includes instructions for running the application locally and in lab environments.
 
-Many parts of this application were intentionally modified to introduce performance issues, security vulnerabilities, and other intentionally problematic code. This is to help you learn how to use Datadog to troubleshoot and fix these issues. This application is not intended to be used in production.
+Many parts of this application were intentionally modified to introduce performance issues, security vulnerabilities, and other intentionally problematic code. This is to help you learn how to use an observability backend to troubleshoot and fix these issues. This application is not intended to be used in production.
 
 ## Local development
 
@@ -32,7 +32,7 @@ The Storedog application comes pre-configured with default environment variable 
 >
 > You'll also notice the `docker-compose.yml` file has less environment variables set. This is to make it easier to run in lab environments and rely more on default values.
 
-The only values you need to provide are your Datadog credentials to enable Datadog features. You can set these in the Docker Compose file, on the host, or in a `.env` file. If you use the `.env` file, you can use the `.env.template` file as a reference for the available variables.
+The only values you need to provide are your Dash0 endpoint and auth token so the OpenTelemetry Collector can export telemetry. You can set these in the Docker Compose file, on the host, or in a `.env` file. If you use the `.env` file, you can use the `.env.template` file as a reference for the available variables.
 
 See the [Environment Variables](#environment-variables) section below for more details on the available environment variables.
 
@@ -45,8 +45,8 @@ See the [Environment Variables](#environment-variables) section below for more d
 
   ```yaml
   environment:
-    - DD_API_KEY=your_datadog_api_key
-    - DD_APP_KEY=your_datadog_app_key
+    - DASH0_OTLP_ENDPOINT=ingress.<region>.aws.dash0.com:4317
+    - DASH0_AUTH_TOKEN=your_dash0_auth_token
   ```
 
 ### Using the host
@@ -54,8 +54,8 @@ See the [Environment Variables](#environment-variables) section below for more d
 1. Set the environment variables in your shell
 
   ```sh
-  export DD_API_KEY=your_datadog_api_key
-  export DD_APP_KEY=your_datadog_app_key
+  export DASH0_OTLP_ENDPOINT=ingress.<region>.aws.dash0.com:4317
+  export DASH0_AUTH_TOKEN=your_dash0_auth_token
   ```
 
 ### Using the `.env` file
@@ -66,13 +66,12 @@ See the [Environment Variables](#environment-variables) section below for more d
   cp .env.template .env
   ```
 
-1. Open the `.env` file and provide your Datadog credentials:
-   - `DD_API_KEY`: Required for Datadog Agent and APM
-   - `DD_APP_KEY`: Required for Datadog API access
-   - `NEXT_PUBLIC_DD_APPLICATION_ID`: Required for RUM in frontend service
-   - `NEXT_PUBLIC_DD_CLIENT_TOKEN`: Required for RUM in frontend service
+1. Open the `.env` file and provide your Dash0 settings:
+   - `DASH0_OTLP_ENDPOINT`: OTLP/gRPC ingress of your Dash0 organization
+   - `DASH0_AUTH_TOKEN`: Dash0 auth token used by the OpenTelemetry Collector
+   - `DASH0_DATASET`: Dash0 dataset telemetry is sent to (default: `default`)
 
-   You can find or create these values in your Datadog organization. All other variables have sensible defaults and can be left as-is.
+   You can find the endpoint and create a token under [Dash0 endpoint settings](https://app.dash0.com/settings/endpoints). All other variables have sensible defaults and can be left as-is.
 
 ### Starting the application
 
@@ -100,14 +99,16 @@ See the [Environment Variables](#environment-variables) section below for more d
 
 ## Environment Variables
 
-### Core Datadog Variables
+### Core Dash0 Variables
 
-These variables must be set for core functionality with Datadog, but will not affect the application's behavior. Find these values in your Datadog organization's settings, you'll need to create a RUM application for the `DD_APPLICATION_ID` and `DD_CLIENT_TOKEN` values.
+These variables must be set for telemetry to reach Dash0, but will not affect the application's behavior. Find the endpoint and create a token in [Dash0 endpoint settings](https://app.dash0.com/settings/endpoints).
 
-- `DD_API_KEY`: Your Datadog API key (required for monitoring)
-- `DD_APP_KEY`: Your Datadog application key (required for API access)
-- `NEXT_PUBLIC_DD_APPLICATION_ID`: Datadog RUM application ID (required for RUM in frontend service)
-- `NEXT_PUBLIC_DD_CLIENT_TOKEN`: Datadog RUM client token (required for RUM in frontend service)
+- `DASH0_OTLP_ENDPOINT`: OTLP/gRPC ingress of your Dash0 organization, e.g. `ingress.eu-west-1.aws.dash0.com:4317`
+- `DASH0_AUTH_TOKEN`: Dash0 auth token used by the OpenTelemetry Collector
+- `DASH0_DATASET`: Dash0 dataset telemetry is sent to (default: `default`)
+- `OTEL_COLLECTOR_VERSION`: `otel/opentelemetry-collector-contrib` image tag
+
+The browser sends its telemetry through the nginx `/otlp` route to the Collector, so no token is exposed to the browser.
 
 ### Frontend Service Variables
 
@@ -144,26 +145,25 @@ These variables must be set for core functionality with Datadog, but will not af
 - `MAX_THREADS`: Maximum worker threads (default: `5`)
 - `RAILS_ENV`: Rails environment (default: `production`)
 
-### Datadog Configuration Variables
+### OpenTelemetry Configuration Variables
 
-Common Datadog variables that can be set in application services:
+Common OpenTelemetry variables that can be set in application services:
 
-- `DD_ENV`: Environment name
-- `DD_SITE`: Datadog site (e.g., `datadoghq.com`, `datadoghq.eu`)
-- `DD_HOSTNAME`: Override default hostname
-- `DD_LOGS_INJECTION`: Enable log injection into traces. Some languages' trace libraries turn this on by default, but we turn it on explicitly to prevent confusion.
-- `DD_PROFILING_ENABLED`: Enable the Continuous Profiler 
-- `DD_RUNTIME_METRICS_ENABLED`: Enable runtime metrics
+- `OTEL_EXPORTER_OTLP_ENDPOINT`: Collector endpoint (default: `http://otel-collector:4318` for HTTP, `http://otel-collector:4317` for gRPC)
+- `OTEL_EXPORTER_OTLP_PROTOCOL`: `http/protobuf` or `grpc`
+- `OTEL_SERVICE_NAME`: Service name reported in Dash0
+- `OTEL_RESOURCE_ATTRIBUTES`: Additional resource attributes, e.g. `service.namespace`, `service.version`, `deployment.environment.name`
+- `DEPLOYMENT_ENVIRONMENT_NAME`: Environment name (maps to the `deployment.environment.name` resource attribute)
 
-Service-specific versions:
-- `DD_VERSION_FRONTEND`: Frontend version (default: `1.0.0`)
-- `DD_VERSION_BACKEND`: Backend version (default: `1.0.0`)
-- `DD_VERSION_DISCOUNTS`: Discounts service version (default: `1.0.0`)
-- `DD_VERSION_ADS`: Ads service version (default: `1.0.0`)
-- `DD_VERSION_ADS_PYTHON`: Ads Python service version (default: `1.0.0`)
-- `DD_VERSION_NGINX`: nginx service version (default: `1.28.0`)
-- `DD_VERSION_POSTGRES`: PostgreSQL service version (default: `15.0`)
-- `DD_VERSION_REDIS`: Redis version (default: `6.2`)
+Service-specific versions (reported as `service.version`):
+- `FRONTEND_VERSION`: Frontend version (default: `1.0.0`)
+- `BACKEND_VERSION`: Backend version (default: `1.0.0`)
+- `DISCOUNTS_VERSION`: Discounts service version (default: `1.0.0`)
+- `ADS_VERSION`: Ads service version (default: `1.0.0`)
+- `ADS_PYTHON_VERSION`: Ads Python service version (default: `1.0.0`)
+- `NGINX_VERSION`: nginx service version (default: `1.28.0`)
+- `POSTGRES_VERSION`: PostgreSQL service version (default: `15.0`)
+- `REDIS_VERSION`: Redis version (default: `6.2`)
 
 > [!NOTE]
 > Most of the time, these service versions will remain at the same version as one another. The reason for having them defined separately is to allow for the ability to change the version of one service without having to change the version of all of the other services, something that may be common when working in a lab environment.
@@ -216,7 +216,7 @@ This requires running a second Ads service in addition to the default Java Ads s
 1. Set an environment variable for the Python Ads service version.
 
     ```bash
-    export DD_VERSION_ADS_PYTHON=1.0.0
+    export ADS_PYTHON_VERSION=1.0.0
     ```
 
 1. These environment variables need to be set for the `service-proxy` service.
@@ -237,27 +237,22 @@ This requires running a second Ads service in addition to the default Java Ads s
         image: ghcr.io/datadog/storedog/ads-python:${STOREDOG_IMAGE_VERSION:-latest}
         build: # Only used if building from source in development
           context: ./services/ads/python
-        command: wait-for-it postgres:5432 -- ddtrace-run flask run --port=3030 --host=0.0.0.0
+        command: wait-for-it postgres:5432 -- opentelemetry-instrument flask run --port=3030 --host=0.0.0.0
         depends_on:
           - postgres
-          - dd-agent
+          - otel-collector
         environment:
           - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
           - POSTGRES_USER=${POSTGRES_USER:-postgres}
           - POSTGRES_HOST=postgres
-          - DD_AGENT_HOST=dd-agent
-          - DD_ENV=${DD_ENV:-production}
-          - DD_SERVICE=store-ads-python
-          - DD_VERSION=${DD_VERSION_ADS_PYTHON:-1.0.0}
-          - DD_PROFILING_ENABLED=true
-          - DD_PROFILING_TIMELINE_ENABLED=true
-          - DD_PROFILING_ALLOCATION_ENABLED=true
+          - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+          - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+          - OTEL_SERVICE_NAME=store-ads-python
+          - OTEL_RESOURCE_ATTRIBUTES=service.namespace=storedog,service.version=${ADS_PYTHON_VERSION:-1.0.0},deployment.environment.name=${DEPLOYMENT_ENVIRONMENT_NAME:-development}
         volumes: # Only used in development
           - ./services/ads/python:/app
         networks:
           - storedog-network
-        labels:
-          com.datadoghq.ad.logs: '[{"source": "python"}]'
     ```
 
 1. Add these environment variables to the `service-proxy` service in the `docker-compose.yml` file:
@@ -299,14 +294,14 @@ A Kubernetes manifest for the Python Ads service is available in the `services/a
     ```
 
 > [!IMPORTANT]
-> Be sure to set the `DD_VERSION_ADS_PYTHON` environment variable so that it will be applied to the file by `envsubst`.
+> Be sure to set the `ADS_PYTHON_VERSION` environment variable so that it will be applied to the file by `envsubst`.
 
 ### Enable SSL/TLS on the service proxy
 
 By default, the service-proxy serves plain HTTP on port `80`. This is fine when a lab is reached through Instruqt's learner proxy (`*.env.play.instruqt.com`), since Instruqt terminates HTTPS for you there. Some labs instead expose Storedog through Instruqt's external ingress (`*.instruqt.io`), which is unauthenticated and does not terminate HTTPS on Storedog's behalf. In that case, the service-proxy needs to terminate its own TLS, which is what `ENABLE_SSL` is for.
 
 Situations where a lab typically needs this:
-- Datadog Synthetic browser tests, which need a valid HTTPS URL to run reliably against the lab
+- Synthetic browser checks, which need a valid HTTPS URL to run reliably against the lab
 - Demonstrating browser features that require a secure context (for example, Service Workers or WebAuthn)
 - A lab where an external service needs a stable public URL to call back into Storedog (for example, webhooks), rather than Instruqt's session-scoped learner proxy
 
@@ -387,7 +382,7 @@ Modify this functionality in `services/frontend/pages/api/*`.
 
 #### product-card-frustration
 
-This will swap out the product card component with a version that doesn't have the thumbnails linked to the product page. When paired with the Puppeteer service, this can be used to demonstrate Frustration Signals in RUM.
+This will swap out the product card component with a version that doesn't have the thumbnails linked to the product page. When paired with the Puppeteer service, this can be used to demonstrate frustrated user interactions in browser telemetry.
 
 **How to use**:
 1. Start the app via `docker compose up`
@@ -404,7 +399,7 @@ Separately, we tag and publish *all* images when a new release is created with t
 
 ## Breakdown of services
 
-All of the services in the Storedog application are Dockerized and run in containers. See the [docker-compose.yml](./docker-compose.yml) file for the full list of services and how they are connected. You'll also find specific Datadog configurations, volume mounts, and environment variables for each service in there.
+All of the services in the Storedog application are Dockerized and run in containers. See the [docker-compose.yml](./docker-compose.yml) file for the full list of services and how they are connected. You'll also find specific OpenTelemetry configurations, volume mounts, and environment variables for each service in there.
 
 Below is a breakdown of services and some instructions on how to use them.
 
@@ -435,11 +430,11 @@ To create a new `.sql` restore file, run the following command while the applica
 sh ./scripts/backup-db.sh
 ```
 
-This will create a new `restore.sql` file in the `services/postgres/db/` directory and get it set up with all of necessary SQL statements to prepare the database for Datadog monitoring. When done running, you'll want to rebuild the Postgres database image with the new restore point. 
+This will create a new `restore.sql` file in the `services/postgres/db/` directory and get it set up with all of necessary SQL statements to prepare the database for monitoring by the OpenTelemetry Collector. When done running, you'll want to rebuild the Postgres database image with the new restore point. 
 
 #### Worker
 
-The Spree application has a worker process that runs in the background. There is a specific Datadog tracer configuration for it in the `services/worker/` directory and is mounted into the worker container.
+The Spree application has a worker process that runs in the background. It shares the backend's OpenTelemetry initializer and reports as `store-worker`.
 
 ### Discounts
 
@@ -465,7 +460,7 @@ The Postgres service also has logging set up to write to a JSON file and a fairl
 
 The nginx service is a reverse proxy that handles requests for both the frontend and backend API services. It is accessible at `http://localhost`.
 
-When viewing information about the application in Datadog, you'll see it referenced as `service-proxy`.
+When viewing information about the application in Dash0, you'll see it referenced as `service-proxy`.
 
 ### DBM
 
@@ -473,7 +468,7 @@ The DBM service is an optional Python service that runs a long-running query to 
 
 ### Puppeteer
 
-The Puppeteer service is a Node.js service that runs a headless browser to generate RUM data for the frontend.
+The Puppeteer service is a Node.js service that runs a headless browser to generate browser telemetry for the frontend.
 
 It's a pre-built image that has sessions defined to run on the application, found in `services/puppeteer/scripts/puppeteer.js` but you can use Docker volume mounts to bring in your own customized sessions.
 

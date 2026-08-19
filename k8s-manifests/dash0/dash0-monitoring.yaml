@@ -1,0 +1,46 @@
+# Dash0 operator resources for the Storedog cluster.
+#
+# Install the operator first (it creates the collector DaemonSet, log
+# collection and Kubernetes infrastructure metrics):
+#
+#   helm repo add dash0-operator https://dash0hq.github.io/dash0-operator
+#   helm install dash0-operator dash0-operator/dash0-operator \
+#     --namespace dash0-system --create-namespace
+#
+# The auth token is read from the `dash0-secret` secret, which is not part of
+# this repository:
+#
+#   kubectl create secret generic dash0-secret \
+#     --namespace dash0-system --from-literal=token=<DASH0_AUTH_TOKEN>
+apiVersion: operator.dash0.com/v1alpha1
+kind: Dash0OperatorConfiguration
+metadata:
+  name: dash0-operator-configuration-resource
+spec:
+  export:
+    dash0:
+      # See https://app.dash0.com/settings/endpoints for the endpoint of your organization.
+      endpoint: ${DASH0_OTLP_ENDPOINT}
+      dataset: ${DASH0_DATASET}
+      authorization:
+        secretRef:
+          name: dash0-secret
+          key: token
+  selfMonitoring:
+    enabled: true
+  kubernetesInfrastructureMetricsCollection:
+    enabled: true
+  clusterName: storedog-k8s
+---
+# Enables workload instrumentation and log collection in the namespace the
+# Storedog application runs in.
+apiVersion: operator.dash0.com/v1alpha1
+kind: Dash0Monitoring
+metadata:
+  name: dash0-monitoring-resource
+spec:
+  instrumentWorkloads: all
+  logCollection:
+    enabled: true
+  prometheusScraping:
+    enabled: true

@@ -1,12 +1,12 @@
-create user datadog with password 'datadog';
-GRANT SELECT ON pg_stat_database TO datadog;
-CREATE SCHEMA datadog;
-GRANT USAGE ON SCHEMA datadog TO datadog;
-GRANT USAGE ON SCHEMA public TO datadog;
-GRANT pg_monitor TO datadog;
+create user otel with password 'otel';
+GRANT SELECT ON pg_stat_database TO otel;
+CREATE SCHEMA otel;
+GRANT USAGE ON SCHEMA otel TO otel;
+GRANT USAGE ON SCHEMA public TO otel;
+GRANT pg_monitor TO otel;
 CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 
-CREATE OR REPLACE FUNCTION datadog.explain_statement(
+CREATE OR REPLACE FUNCTION otel.explain_statement(
    l_query TEXT,
    OUT explain JSON
 )

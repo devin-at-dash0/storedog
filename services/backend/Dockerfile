@@ -24,8 +24,8 @@ RUN apt-get clean -qy \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-ARG DD_GIT_REPOSITORY_URL
-ARG DD_GIT_COMMIT_SHA
+ARG VCS_REPOSITORY_URL
+ARG VCS_COMMIT_SHA
 
 ENV BUNDLE_GEMFILE=/app/Gemfile \
     BUNDLE_JOBS=20 \
@@ -41,8 +41,7 @@ ENV BUNDLE_GEMFILE=/app/Gemfile \
     DB_POOL=25 \
     MAX_THREADS=5 \
     DISABLE_SPRING=1 \
-    DD_GIT_REPOSITORY_URL=${DD_GIT_REPOSITORY_URL} \
-    DD_GIT_COMMIT_SHA=${DD_GIT_COMMIT_SHA}
+    OTEL_RESOURCE_ATTRIBUTES="vcs.repository.url.full=${VCS_REPOSITORY_URL},vcs.ref.head.revision=${VCS_COMMIT_SHA}"
 
 ENV PATH="${BUNDLE_BIN}:${PATH}"
 

@@ -1,4 +1,4 @@
-CREATE user datadog WITH password 'datadog';
+CREATE user otel WITH password 'otel';
 
 --
 -- PostgreSQL database dump
@@ -20,13 +20,13 @@ SET row_security = off;
 
 \connect postgres
 
-CREATE SCHEMA IF NOT EXISTS datadog;
-GRANT USAGE ON SCHEMA datadog TO datadog;
-GRANT USAGE ON SCHEMA public TO datadog;
-GRANT pg_monitor TO datadog;
+CREATE SCHEMA IF NOT EXISTS otel;
+GRANT USAGE ON SCHEMA otel TO otel;
+GRANT USAGE ON SCHEMA public TO otel;
+GRANT pg_monitor TO otel;
 CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 
-CREATE OR REPLACE FUNCTION datadog.explain_statement(
+CREATE OR REPLACE FUNCTION otel.explain_statement(
    l_query TEXT,
    OUT explain JSON
 )

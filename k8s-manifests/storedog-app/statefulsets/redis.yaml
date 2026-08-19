@@ -17,8 +17,6 @@ metadata:
   labels:
     app: redis
     team: database
-    tags.datadoghq.com/service: redis
-    tags.datadoghq.com/version: "6.2"
 spec:
   serviceName: redis
   replicas: 1
@@ -30,17 +28,6 @@ spec:
       labels:
         app: redis
         team: database
-        tags.datadoghq.com/service: redis
-        tags.datadoghq.com/version: "6.2"
-      annotations:
-        ad.datadoghq.com/redis.logs: '[{"source": "redis"}]'
-        ad.datadoghq.com/redis.checks: |
-          {
-            "redisdb": {
-            "init_config": {},
-            "instances": [{"host":"%%host%%", "port":6379}]
-            }
-          }
     spec:
       containers:
         - name: redis

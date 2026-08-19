@@ -79,7 +79,7 @@ Rails.application.configure do
   # Log to a dedicated file
   config.lograge.logger = ActiveSupport::Logger.new(STDOUT)
 
-  # Log configuration for Datadog
+  # Log configuration for OpenTelemetry log collection
   # disable ActiveSupport::TaggedLogging to prevent plain-text TaggedLogging tags from polluting the log lines.
   config.logger = ActiveSupport::Logger.new(STDOUT)
   config.active_job.logger = ActiveSupport::Logger.new(STDOUT)

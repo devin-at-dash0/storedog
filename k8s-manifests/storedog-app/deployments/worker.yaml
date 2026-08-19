@@ -15,13 +15,7 @@ spec:
       labels:
         app: store-worker
         team: backend
-      annotations:
-        ad.datadoghq.com/worker.logs: '[{"source": "ruby", "auto_multi_line_detection": true}]'
     spec:
-      volumes:
-        - name: apmsocketpath
-          hostPath:
-            path: /var/run/datadog/
       initContainers:
         - name: wait-for-db
           image: busybox:1.37.0
@@ -31,6 +25,15 @@ spec:
           image: ${REGISTRY_URL}/backend:${SD_TAG}
           command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
           env:
+            - name: DEPLOYMENT_ENVIRONMENT_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: DEPLOYMENT_ENVIRONMENT_NAME
+            - name: OTEL_SERVICE_NAME
+              value: store-worker
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.namespace=storedog,service.version=${BACKEND_VERSION},deployment.environment.name=$(DEPLOYMENT_ENVIRONMENT_NAME)
             - name: WORKER
               value: "true"
             - name: REDIS_URL
@@ -68,23 +71,6 @@ spec:
                 configMapKeyRef:
                   name: storedog-config
                   key: MAX_THREADS
-            - name: DD_ENV
-              valueFrom:
-                configMapKeyRef:
-                  name: storedog-config
-                  key: DD_ENV
-            - name: DD_SERVICE
-              value: store-worker
-            - name: DD_VERSION
-              value: ${DD_VERSION_BACKEND}
-            - name: DD_RUNTIME_METRICS_ENABLED
-              value: "true"
-            - name: DD_PROFILING_ENABLED
-              value: "true"
-            - name: DD_PROFILING_ALLOCATION_ENABLED
-              value: "true"
-            - name: DD_PROFILING_TIMELINE_ENABLED
-              value: "true"
           resources:
             requests:
               memory: "512Mi"
@@ -92,6 +78,3 @@ spec:
             limits:
               memory: "2Gi"
               cpu: "1000m"
-          volumeMounts:
-            - name: apmsocketpath
-              mountPath: /var/run/datadog

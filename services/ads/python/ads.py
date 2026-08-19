@@ -1,5 +1,5 @@
 import json_log_formatter
-from ddtrace import tracer
+from opentelemetry import trace
 import logging
 import requests
 import random
@@ -14,8 +14,7 @@ from flask_cors import CORS
 from bootstrap import create_app
 from models import Advertisement, db
 
-from ddtrace import patch
-patch(logging=True)
+tracer = trace.get_tracer(__name__)
 
 formatter = json_log_formatter.VerboseJSONFormatter()
 json_handler = logging.StreamHandler(sys.stdout)
@@ -52,22 +51,22 @@ remove_color_filter = NoEscape()
 logger.addFilter(remove_color_filter)
 
 
-@tracer.wrap()
 @app.route('/')
+@tracer.start_as_current_span('hello')
 def hello():
     logger.info("home url for ads called")
     return Response({'Hello from Advertisements!': 'world'}, mimetype='application/json')
 
 
-@tracer.wrap()
 @app.route('/banners/<path:banner>')
+@tracer.start_as_current_span('banner_image')
 def banner_image(banner):
     logger.info(f"attempting to grab banner at {banner}")
     return send_from_directory('ads', banner)
 
 
-@tracer.wrap()
 @app.route('/weighted-banners/<float:weight>')
+@tracer.start_as_current_span('weighted_image')
 def weighted_image(weight):
     logger.info(f"attempting to grab banner weight of less than {weight}")
     advertisements = Advertisement.query.all()
@@ -76,8 +75,8 @@ def weighted_image(weight):
             return jsonify(ad.serialize())
 
 
-@tracer.wrap()
 @app.route('/ads', methods=['GET', 'POST'])
+@tracer.start_as_current_span('status')
 def status():
     if flask_request.method == 'GET':
 

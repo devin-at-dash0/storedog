@@ -2,7 +2,7 @@
 
 ## Description
 
-This service is a reverse proxy that routes requests to the frontend, backend, ads, discounts, and DBM services. When viewing information about the application in Datadog, this service is referenced as `service-proxy`.
+This service is a reverse proxy that routes requests to the frontend, backend, ads, discounts, and DBM services. When viewing information about the application in Dash0, this service is referenced as `service-proxy`.
 
 The final nginx config is generated at container start by [docker-entrypoint.sh](./docker-entrypoint.sh). It runs `envsubst` against [default.conf.template](./default.conf.template), filling in placeholders based on environment variables, then starts nginx with the resulting config.
 
@@ -24,7 +24,7 @@ environment:
 The service-proxy can terminate its own TLS on port `443`, gated by the `ENABLE_SSL` environment variable. This is needed when a lab exposes Storedog through Instruqt's external ingress (`*.instruqt.io`) rather than the learner proxy (`*.env.play.instruqt.com`), since external ingress does not include Instruqt-provided HTTPS termination. For more information, see the [README.md](../../README.md#enable-ssltls-on-the-service-proxy) file in the root of this repo.
 
 Situations where a lab typically needs this:
-- Datadog Synthetic browser tests, which need a valid HTTPS URL to run reliably against the lab
+- Synthetic browser checks, which need a valid HTTPS URL to run reliably against the lab
 - Demonstrating browser features that require a secure context (for example, Service Workers or WebAuthn)
 - A lab where an external service needs a stable public URL to call back into Storedog (for example, webhooks), rather than Instruqt's session-scoped learner proxy
 

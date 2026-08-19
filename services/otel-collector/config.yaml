@@ -4,6 +4,9 @@ extensions:
   file_storage:
     directory: /var/lib/otelcol/queue
     create_directory: true
+  docker_observer:
+    endpoint: unix:///var/run/docker.sock
+    include_all_containers: true
 
 receivers:
   otlp:
@@ -53,25 +56,33 @@ receivers:
     endpoint: http://service-proxy:81/nginx_status/
     collection_interval: 30s
 
-  filelog/containers:
-    include:
-      - /var/lib/docker/containers/*/*-json.log
-    include_file_path: true
-    operators:
-      - type: json_parser
-        parse_from: body
-        timestamp:
-          parse_from: attributes.time
-          layout: '%Y-%m-%dT%H:%M:%S.%fZ'
-      - type: move
-        from: attributes.log
-        to: body
-      - type: regex_parser
-        parse_from: attributes["log.file.path"]
-        regex: '^/var/lib/docker/containers/(?P<container_id>[^/]+)/'
-      - type: move
-        from: attributes.container_id
-        to: resource["container.id"]
+  # One filelog receiver per running container, so stdout logs carry the same
+  # service identity as the OTLP telemetry of that service. The service name
+  # comes from the `storedog.service.name` container label set in the compose
+  # files; containers without that label are skipped.
+  receiver_creator/containers:
+    watch_observers: [docker_observer]
+    receivers:
+      filelog:
+        rule: type == "container" and port == 0 and "storedog.service.name" in labels
+        resource_attributes:
+          service.name: '`labels["storedog.service.name"]`'
+          container.name: '`name`'
+          container.id: '`container_id`'
+          container.image.name: '`image`'
+        config:
+          include:
+            - /var/lib/docker/containers/`container_id`/*-json.log
+          include_file_path: true
+          operators:
+            - type: json_parser
+              parse_from: body
+              timestamp:
+                parse_from: attributes.time
+                layout: '%Y-%m-%dT%H:%M:%S.%fZ'
+            - type: move
+              from: attributes.log
+              to: body
 
   filelog/postgres:
     include:
@@ -126,7 +137,7 @@ exporters:
       storage: file_storage
 
 service:
-  extensions: [health_check, file_storage]
+  extensions: [health_check, file_storage, docker_observer]
   pipelines:
     traces:
       receivers: [otlp]
@@ -137,6 +148,6 @@ service:
       processors: [memory_limiter, resourcedetection, resource/deployment, batch]
       exporters: [otlp/dash0]
     logs:
-      receivers: [otlp, filelog/containers, filelog/postgres]
+      receivers: [otlp, receiver_creator/containers, filelog/postgres]
       processors: [memory_limiter, resourcedetection, resource/deployment, batch]
       exporters: [otlp/dash0]

@@ -26,7 +26,10 @@ export function initTelemetry() {
     environment:
       process.env.NEXT_PUBLIC_DEPLOYMENT_ENVIRONMENT_NAME || 'development',
     endpoint: {
-      url: process.env.NEXT_PUBLIC_OTEL_ENDPOINT || '/otlp',
+      url: new URL(
+        process.env.NEXT_PUBLIC_OTEL_ENDPOINT || '/otlp',
+        window.location.origin
+      ).toString(),
       authToken: process.env.NEXT_PUBLIC_DASH0_AUTH_TOKEN || '',
     },
     propagators: [{ type: 'tracecontext', match: tracedUrls }],

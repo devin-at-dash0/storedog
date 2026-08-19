@@ -3,6 +3,8 @@
 services:
   # OpenTelemetry Collector, forwarding all telemetry to Dash0
   otel-collector:
+    labels:
+      storedog.service.name: otel-collector
     image: otel/opentelemetry-collector-contrib:${OTEL_COLLECTOR_VERSION:-0.158.0}
     command: ['--config=/etc/otelcol/config.yaml']
     user: '0:0' # required to read the docker socket, container logs and write the queue volume
@@ -24,6 +26,8 @@ services:
 
   # Frontend service (Next.js)
   frontend:
+    labels:
+      storedog.service.name: store-frontend-api
     build:
       context: ./services/frontend
     command: bash -c "wait-for-it backend:4000 -- ${FRONTEND_COMMAND:-npm run dev}"
@@ -56,6 +60,8 @@ services:
 
   # Backend service (Ruby on Rails/Spree)
   backend:
+    labels:
+      storedog.service.name: store-backend
     build:
       context: ./services/backend
     command: wait-for-it postgres:5432 -- bundle exec rails s -b 0.0.0.0 -p 4000 --pid /app/tmp/pids/server.pid
@@ -84,6 +90,8 @@ services:
 
   # Background job processor (Sidekiq)
   worker:
+    labels:
+      storedog.service.name: store-worker
     build:
       context: ./services/backend
     command: wait-for-it postgres:5432 -- bundle exec sidekiq -C config/sidekiq.yml
@@ -114,6 +122,8 @@ services:
 
   # Discounts service (Python/Flask)
   discounts:
+    labels:
+      storedog.service.name: store-discounts
     build:
       context: ./services/discounts
     command: wait-for-it postgres:5432 -- opentelemetry-instrument flask run --port=2814 --host=0.0.0.0
@@ -137,6 +147,8 @@ services:
 
   # Advertisement service (Java)
   ads:
+    labels:
+      storedog.service.name: store-ads
     build:
       context: ./services/ads/java
     depends_on:
@@ -156,6 +168,8 @@ services:
 
   # Web server and reverse proxy
   service-proxy:
+    labels:
+      storedog.service.name: service-proxy
     build:
       context: ./services/nginx
     restart: always
@@ -172,6 +186,8 @@ services:
 
   # Primary database
   postgres:
+    labels:
+      storedog.service.name: store-db
     build:
       context: ./services/postgres
     restart: always
@@ -185,6 +201,8 @@ services:
 
   # Cache and job queue
   redis:
+    labels:
+      storedog.service.name: store-redis
     image: redis:6.2-alpine
     volumes:
       - 'redis:/data'
@@ -193,6 +211,8 @@ services:
 
   # Browser automation for testing
   puppeteer:
+    labels:
+      storedog.service.name: store-puppeteer
     build:
       context: ./services/puppeteer
     platform: linux/amd64

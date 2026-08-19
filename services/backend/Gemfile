@@ -101,4 +101,5 @@ gem 'lograge'
 # monitoring
 gem 'opentelemetry-sdk', '~> 1.10'
 gem 'opentelemetry-exporter-otlp', '~> 0.30'
-gem 'opentelemetry-instrumentation-all', '~> 0.85.0'
+# Pinned: newer releases require Rails >= 7, this app runs Rails 6.1
+gem 'opentelemetry-instrumentation-all', '~> 0.70.0'

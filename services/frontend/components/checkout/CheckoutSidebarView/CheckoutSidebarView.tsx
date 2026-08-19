@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { FC, useState } from 'react'
 import cn from 'clsx'
-import { datadogRum } from '@datadog/browser-rum'
+import { sendEvent, reportError } from '@lib/telemetry'
 
 import CartItem from '@components/cart/CartItem'
 import { Button, Text } from '@components/ui'
@@ -55,21 +55,25 @@ const CheckoutSidebarView: FC = () => {
 
       console.log('cartData', cartData)
 
-      datadogRum.addAction('Successful Checkout', {
-        id: cartData.id,
-        cart_total: cartData.totalPrice,
-        created_at: cartData.createdAt,
-        discounts: cartData.discounts,
+      sendEvent('storedog.checkout.completed', {
+        title: 'Successful Checkout',
+        attributes: {
+          'storedog.cart.id': cartData.id,
+          'storedog.cart.total': cartData.totalPrice,
+          'storedog.cart.created_at': cartData.createdAt,
+          'storedog.cart.discounts': JSON.stringify(cartData.discounts),
+        },
       })
 
       cartData.lineItems.forEach((item: any) => {
-        datadogRum.addAction('Product Purchased', {
-          product: {
-            id: item.id,
-            name: item.name,
-            variant: item.variant.name,
-            quantity: item.quantity,
-            price: item.variant.price,
+        sendEvent('storedog.product.purchased', {
+          title: 'Product Purchased',
+          attributes: {
+            'storedog.product.id': item.id,
+            'storedog.product.name': item.name,
+            'storedog.product.variant': item.variant.name,
+            'storedog.product.quantity': item.quantity,
+            'storedog.product.price': item.variant.price,
           },
         })
       })
@@ -119,8 +123,8 @@ const CheckoutSidebarView: FC = () => {
 
       setDiscountInput('')
     } catch (err) {
-      datadogRum.addError(err, {
-        discount_code: discountInput,
+      reportError(err as Error, {
+        attributes: { 'storedog.discount.code': discountInput },
       })
     }
   }

@@ -21,8 +21,6 @@ metadata:
   labels:
     app: service-proxy
     team: edge
-    tags.datadoghq.com/service: service-proxy
-    tags.datadoghq.com/version: ${DD_VERSION_NGINX}
 spec:
   replicas: 1
   selector:
@@ -33,24 +31,9 @@ spec:
       labels:
         app: service-proxy
         team: edge
-        tags.datadoghq.com/service: service-proxy
-        tags.datadoghq.com/version: ${DD_VERSION_NGINX}
-      annotations:
-        ad.datadoghq.com/service-proxy.logs: '[{"source": "nginx"}]'
-        ad.datadoghq.com/service-proxy.checks: |
-          {
-            "nginx": {
-              "init_config": {},
-              "instances": [{"nginx_status_url": "http://%%host%%:81/nginx_status/"}]
-            }
-          }
     spec:
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
-      volumes:
-        - name: apmsocketpath
-          hostPath:
-            path: /var/run/datadog/
       containers:
         - name: service-proxy
           image: ${REGISTRY_URL}/nginx:${SD_TAG}
@@ -58,21 +41,19 @@ spec:
             - containerPort: 80
             - containerPort: 443
           env:
+            - name: DEPLOYMENT_ENVIRONMENT_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: DEPLOYMENT_ENVIRONMENT_NAME
+            - name: OTEL_SERVICE_NAME
+              value: service-proxy
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.namespace=storedog,service.version=${NGINX_VERSION},deployment.environment.name=$(DEPLOYMENT_ENVIRONMENT_NAME)
             - name: NGINX_RESOLVER
               value: "kube-dns.kube-system.svc.cluster.local"
             - name: ENABLE_SSL
               value: "true"
-            - name: DD_ENV
-              valueFrom:
-                configMapKeyRef:
-                  name: storedog-config
-                  key: DD_ENV
-            - name: DD_SERVICE
-              value: service-proxy
-            - name: DD_VERSION
-              value: ${DD_VERSION_NGINX}
-            - name: DD_TRACE_AGENT_URL
-              value: 'unix:///var/run/datadog/apm.socket'
           resources:
             requests:
               memory: "128Mi"
@@ -80,6 +61,3 @@ spec:
             limits:
               memory: "256Mi"
               cpu: "200m"
-          volumeMounts:
-            - name: apmsocketpath
-              mountPath: /var/run/datadog

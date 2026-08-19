@@ -7,6 +7,10 @@ export NGINX_RESOLVER=${NGINX_RESOLVER:-127.0.0.11}
 # Set the default ADS_A_UPSTREAM to the Java ads service
 export ADS_A_UPSTREAM=${ADS_A_UPSTREAM:-ads:3030}
 
+# OpenTelemetry exporter target for ngx_otel_module
+export OTEL_COLLECTOR_GRPC_ENDPOINT=${OTEL_COLLECTOR_GRPC_ENDPOINT:-otel-collector:4317}
+export OTEL_SERVICE_NAME=${OTEL_SERVICE_NAME:-service-proxy}
+
 # Calculate upstream config based on ADS_B_PERCENT
 ADS_B_PERCENT=${ADS_B_PERCENT:-0}
 
@@ -61,7 +65,7 @@ fi
 export SSL_LISTEN_BLOCK
 
 # Substitute all relevant variables in the template and output the final config
-envsubst '$NGINX_RESOLVER $ADS_A_UPSTREAM $ADS_B_UPSTREAM $UPSTREAM_CONFIG $ADS_SERVICE_B_BLOCK $SSL_LISTEN_BLOCK' < /etc/nginx/conf.d/default.conf.template > /etc/nginx/conf.d/default.conf
+envsubst '$NGINX_RESOLVER $ADS_A_UPSTREAM $ADS_B_UPSTREAM $UPSTREAM_CONFIG $ADS_SERVICE_B_BLOCK $SSL_LISTEN_BLOCK $OTEL_COLLECTOR_GRPC_ENDPOINT $OTEL_SERVICE_NAME' < /etc/nginx/conf.d/default.conf.template > /etc/nginx/conf.d/default.conf
 
 # Start NGINX in the foreground
 exec nginx -g 'daemon off;'

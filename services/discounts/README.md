@@ -4,17 +4,17 @@
 
 This service is responsible for managing discounts written in Python using the Flask framework. It uses a PostgreSQL database to store the discounts.
 
-## Datadog configuration
+## OpenTelemetry configuration
 
 ### Logs
 
-Logging is configured in the `docker-compose.yml` file along with the Datadog Agent.
+Container logs are collected by the OpenTelemetry Collector defined in the `docker-compose.yml` file.
 
-### APM
+### Traces and metrics
 
-The `ddtrace` library is used to instrument the Python service. The `ddtrace` library is installed in the `requirements.txt` file. The `ddtrace-run` command is used to run the service in the `Dockerfile`.
+The OpenTelemetry Python distribution instruments the service. The `opentelemetry-distro` and instrumentation packages are installed in the `requirements.txt` file, and the service is started with `opentelemetry-instrument` in the `Dockerfile`.
 
-Log injection is enabled in the `docker-compose.yml` file, but the logs are formatted in the `ads.py` file.
+Trace context is injected into logs by `opentelemetry-instrumentation-logging`, and the logs are formatted in the `discounts.py` file.
 
 ## Endpoints
 

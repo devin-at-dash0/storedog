@@ -99,6 +99,7 @@ gem 'net-imap'
 gem 'lograge'
 
 # monitoring
-gem 'datadog', '~> 2.21.0', require: 'datadog/auto_instrument'
-# needed for runtime metrics
-gem 'dogstatsd-ruby', '~> 5.7.1', require: 'datadog/statsd'
+gem 'opentelemetry-sdk', '~> 1.10'
+gem 'opentelemetry-exporter-otlp', '~> 0.30'
+# Pinned: newer releases require Rails >= 7, this app runs Rails 6.1
+gem 'opentelemetry-instrumentation-all', '~> 0.70.0'

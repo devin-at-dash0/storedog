@@ -16,20 +16,20 @@ RUN gradle clean build
 FROM alpine:latest
 RUN apk --update add openjdk11-jre
 
-ARG DD_GIT_REPOSITORY_URL
-ARG DD_GIT_COMMIT_SHA
+ARG VCS_REPOSITORY_URL
+ARG VCS_COMMIT_SHA
+ARG OTEL_JAVA_AGENT_VERSION=2.30.0
 
 ENV APP_HOME=/usr/app/ \
     ADS_SERVER_PORT=3030 \
     POSTGRES_PASSWORD=postgres \
     POSTGRES_USER=postgres \
     POSTGRES_HOST=postgres \
-    DD_GIT_REPOSITORY_URL=${DD_GIT_REPOSITORY_URL} \
-    DD_GIT_COMMIT_SHA=${DD_GIT_COMMIT_SHA}
+    OTEL_RESOURCE_ATTRIBUTES="vcs.repository.url.full=${VCS_REPOSITORY_URL},vcs.ref.head.revision=${VCS_COMMIT_SHA}"
 
 WORKDIR $APP_HOME
 COPY --from=temp_build_image $APP_HOME/build/libs/*.jar store-ads.jar
 
-RUN wget -O dd-java-agent.jar 'https://dtdg.co/latest-java-tracer'
+RUN wget -O opentelemetry-javaagent.jar "https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/v${OTEL_JAVA_AGENT_VERSION}/opentelemetry-javaagent.jar"
 
-ENTRYPOINT ["java", "-javaagent:/usr/app/dd-java-agent.jar", "-jar", "store-ads.jar"]
+ENTRYPOINT ["java", "-javaagent:/usr/app/opentelemetry-javaagent.jar", "-jar", "store-ads.jar"]

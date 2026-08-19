@@ -1,5 +1,5 @@
 import s from './ProductSidebar.module.css'
-import { datadogRum } from '@datadog/browser-rum'
+import { sendEvent } from '@lib/telemetry'
 import { FC, useEffect, useState } from 'react'
 import { useCart } from '@lib/CartContext'
 import type { Product } from '@customTypes/product'
@@ -33,15 +33,16 @@ const ProductSidebar: FC<ProductSidebarProps> = ({ product, className }) => {
         throw new Error(cartRes.error)
       }
 
-      datadogRum.addAction('Product Added to Cart', {
-        cartTotal: cart.totalPrice,
-        product: {
-          name: product.name,
-          sku: product.sku,
-          id: product.id,
-          price: product.price.value,
-          slug: product.slug,
-          variantName: variant.attributes.name || 'default',
+      sendEvent('storedog.cart.product_added', {
+        title: 'Product Added to Cart',
+        attributes: {
+          'storedog.cart.total': cart.totalPrice,
+          'storedog.product.name': product.name,
+          'storedog.product.sku': product.sku,
+          'storedog.product.id': product.id,
+          'storedog.product.price': product.price.value,
+          'storedog.product.slug': product.slug,
+          'storedog.product.variant': variant.attributes.name || 'default',
         },
       })
 

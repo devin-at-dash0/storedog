@@ -27,13 +27,7 @@ spec:
       labels:
         app: store-discounts
         team: discounts
-      annotations:
-        ad.datadoghq.com/discounts.logs: '[{"source": "python"}]'
     spec:
-      volumes:
-        - name: apmsocketpath
-          hostPath:
-            path: /var/run/datadog/
       initContainers:
         - name: wait-for-db
           image: busybox:1.37.0
@@ -44,6 +38,15 @@ spec:
           ports:
             - containerPort: 2814
           env:
+            - name: DEPLOYMENT_ENVIRONMENT_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: DEPLOYMENT_ENVIRONMENT_NAME
+            - name: OTEL_SERVICE_NAME
+              value: store-discounts
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.namespace=storedog,service.version=${DISCOUNTS_VERSION},deployment.environment.name=$(DEPLOYMENT_ENVIRONMENT_NAME)
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -59,23 +62,6 @@ spec:
                 configMapKeyRef:
                   name: storedog-config
                   key: DB_HOST
-            - name: DD_ENV
-              valueFrom:
-                configMapKeyRef:
-                  name: storedog-config
-                  key: DD_ENV
-            - name: DD_SERVICE
-              value: store-discounts
-            - name: DD_VERSION
-              value: ${DD_VERSION_DISCOUNTS}
-            - name: DD_RUNTIME_METRICS_ENABLED
-              value: "true"
-            - name: DD_PROFILING_ENABLED
-              value: "true"
-            - name: DD_PROFILING_ALLOCATION_ENABLED
-              value: "true"
-            - name: DD_PROFILING_TIMELINE_ENABLED
-              value: "true"
           resources:
             requests:
               memory: "128Mi"
@@ -83,6 +69,3 @@ spec:
             limits:
               memory: "256Mi"
               cpu: "200m"
-          volumeMounts:
-            - name: apmsocketpath
-              mountPath: /var/run/datadog

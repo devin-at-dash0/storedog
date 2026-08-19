@@ -9,8 +9,6 @@ spec:
     spec:
       template:
         metadata:
-          annotations:
-            ad.datadoghq.com/dbm-query-one.logs: '[{"source": "postgresql", "service": "cronjob"}]'
         spec:
           containers:
           - name: dbm-query-one

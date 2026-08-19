@@ -10,9 +10,25 @@ upstream ads_upstream {
     ${UPSTREAM_CONFIG}
 }
 
+otel_exporter {
+    endpoint ${OTEL_COLLECTOR_GRPC_ENDPOINT};
+}
+
+otel_service_name ${OTEL_SERVICE_NAME};
+otel_trace on;
+otel_trace_context propagate;
+
 server {
     listen 80;
     ${SSL_LISTEN_BLOCK}
+
+    # Browser telemetry (Dash0 Web SDK) is proxied to the collector so that no
+    # ingest token has to be shipped to the browser.
+    location /otlp/ {
+        proxy_set_header Host $host;
+        proxy_pass http://otel-collector:4318/;
+        otel_trace off;
+    }
 
     # Reverse proxy for ads
     location /services/ads {

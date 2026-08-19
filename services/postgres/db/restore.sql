@@ -1,4 +1,4 @@
-CREATE user datadog WITH password 'datadog';
+CREATE user otel WITH password 'otel';
 
 --
 -- PostgreSQL database dump
@@ -20,13 +20,13 @@ SET row_security = off;
 
 \connect postgres
 
-CREATE SCHEMA IF NOT EXISTS datadog;
-GRANT USAGE ON SCHEMA datadog TO datadog;
-GRANT USAGE ON SCHEMA public TO datadog;
-GRANT pg_monitor TO datadog;
+CREATE SCHEMA IF NOT EXISTS otel;
+GRANT USAGE ON SCHEMA otel TO otel;
+GRANT USAGE ON SCHEMA public TO otel;
+GRANT pg_monitor TO otel;
 CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 
-CREATE OR REPLACE FUNCTION datadog.explain_statement(
+CREATE OR REPLACE FUNCTION otel.explain_statement(
    l_query TEXT,
    OUT explain JSON
 )
@@ -77,13 +77,13 @@ SET client_min_messages = warning;
 SET row_security = off;
 
 --
--- Name: datadog; Type: SCHEMA; Schema: -; Owner: postgres
+-- Name: otel; Type: SCHEMA; Schema: -; Owner: postgres
 --
 
-CREATE SCHEMA datadog;
+CREATE SCHEMA otel;
 
 
-ALTER SCHEMA datadog OWNER TO postgres;
+ALTER SCHEMA otel OWNER TO postgres;
 
 --
 -- Name: pg_stat_statements; Type: EXTENSION; Schema: -; Owner: -
@@ -100,10 +100,10 @@ COMMENT ON EXTENSION pg_stat_statements IS 'track planning and execution statist
 
 
 --
--- Name: explain_statement(text); Type: FUNCTION; Schema: datadog; Owner: postgres
+-- Name: explain_statement(text); Type: FUNCTION; Schema: otel; Owner: postgres
 --
 
-CREATE FUNCTION datadog.explain_statement(l_query text, OUT explain json) RETURNS SETOF json
+CREATE FUNCTION otel.explain_statement(l_query text, OUT explain json) RETURNS SETOF json
     LANGUAGE plpgsql STRICT SECURITY DEFINER
     AS $$
 DECLARE
@@ -119,7 +119,7 @@ END;
 $$;
 
 
-ALTER FUNCTION datadog.explain_statement(l_query text, OUT explain json) OWNER TO postgres;
+ALTER FUNCTION otel.explain_statement(l_query text, OUT explain json) OWNER TO postgres;
 
 SET default_tablespace = '';
 

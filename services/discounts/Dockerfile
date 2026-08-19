@@ -23,8 +23,8 @@ COPY . .
 
 USER root
 
-ARG DD_GIT_REPOSITORY_URL
-ARG DD_GIT_COMMIT_SHA
+ARG VCS_REPOSITORY_URL
+ARG VCS_COMMIT_SHA
 
 # Default environment variables
 ENV FLASK_APP=discounts.py \
@@ -32,8 +32,7 @@ ENV FLASK_APP=discounts.py \
     POSTGRES_PORT=5432 \
     POSTGRES_PASSWORD=postgres \
     POSTGRES_USER=postgres \
-    DD_GIT_REPOSITORY_URL=${DD_GIT_REPOSITORY_URL} \
-    DD_GIT_COMMIT_SHA=${DD_GIT_COMMIT_SHA}
+    OTEL_RESOURCE_ATTRIBUTES="vcs.repository.url.full=${VCS_REPOSITORY_URL},vcs.ref.head.revision=${VCS_COMMIT_SHA}"
 
 # Install dependencies via pip and avoid caching build artifacts
 RUN pip install --no-cache-dir -r requirements.txt
@@ -41,4 +40,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 # required to get logs out of the container
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
 
-CMD ["sh", "-c", "ddtrace-run flask run --port=2814 --host=0.0.0.0"]
+CMD ["sh", "-c", "opentelemetry-instrument flask run --port=2814 --host=0.0.0.0"]

@@ -6,6 +6,8 @@ require 'rails/all'
 # you've limited to :test, :development, or :production.
 Bundler.require(*Rails.groups)
 
+require_relative 'opentelemetry'
+
 module SpreeStarter
   class Application < Rails::Application
     config.to_prepare do

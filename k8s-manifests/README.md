@@ -11,7 +11,7 @@ k8s-manifests/
 ├── cluster-setup/
 │   ├── provisioner/
 │   └── storage/
-├── datadog/
+├── dash0/
 └── storedog-app/
     ├── configmaps/
     ├── secrets/
@@ -20,7 +20,7 @@ k8s-manifests/
 ```
 
 - **`cluster-setup/`**: Manifests for cluster-wide components (storage and provisioner).
-- **`datadog/`**: Datadog agent manifest for observability.
+- **`dash0/`**: Dash0 operator resources (`Dash0OperatorConfiguration`, `Dash0Monitoring`) for observability.
 - **`storedog-app/`**: All manifests for the Storedog application, organized by resource type (configmaps, secrets, deployments, statefulsets).
 
 ## Cluster Prerequisites
@@ -89,7 +89,7 @@ docker build -t $REGISTRY_URL/$SERVICE_NAME:latest ./services/$SERVICE_NAME && d
 Before deploying, ensure you have the following tools installed:
 
 - **kubectl** (v1.20+ recommended): For interacting with your Kubernetes cluster.
-- **helm** (v3+): For installing the Datadog Operator.
+- **helm** (v3+): For installing the Dash0 operator.
 - **docker**: For building and pushing container images.
 - **envsubst**: For substituting environment variables in manifest files.
 
@@ -103,17 +103,16 @@ The deployment process uses several environment variables to template image loca
 |-------------------------------|---------------------------------------------|---------------------------------|
 | `REGISTRY_URL`                | Container registry base URL                 | `localhost:5000`               |
 | `SD_TAG`                      | Storedog image tag/version                  | `latest`                       |
-| `DD_ENV`                      | Datadog environment                         | `storedog-k8s`                 |
-| `DD_VERSION_ADS`              | Version tag for ads service                 | `1.0.0`                        |
-| `DD_VERSION_ADS_PYTHON`       | Version tag for ads Python service (optional) | `1.0.0`                        |
-| `DD_VERSION_BACKEND`          | Version tag for backend & worker services   | `1.0.0`                        |
-| `DD_VERSION_DISCOUNTS`        | Version tag for discounts service           | `1.0.0`                        |
-| `DD_VERSION_NGINX`            | Version tag for nginx                       | `1.0.0`                        |
-| `NEXT_PUBLIC_DD_VERSION_FRONTEND` | Version tag for frontend service        | `1.0.0`                        |
-| `DD_API_KEY`                  | Datadog API key (for secret creation)       | `<your-datadog-api-key>`        |
-| `DD_APP_KEY`                  | Datadog App key (for secret creation)       | `<your-datadog-app-key>`        |
-| `DD_APPLICATION_ID`           | Datadog RUM application ID (for secret creation) | `<your-datadog-rum-application-id>` |
-| `DD_CLIENT_TOKEN`             | Datadog RUM client token (for secret creation) | `<your-datadog-rum-client-token>` |
+| `DEPLOYMENT_ENVIRONMENT_NAME` | Deployment environment name                 | `storedog-k8s`                 |
+| `ADS_VERSION`                 | Version tag for ads service                 | `1.0.0`                        |
+| `ADS_PYTHON_VERSION`          | Version tag for ads Python service (optional) | `1.0.0`                      |
+| `BACKEND_VERSION`             | Version tag for backend & worker services   | `1.0.0`                        |
+| `DISCOUNTS_VERSION`           | Version tag for discounts service           | `1.0.0`                        |
+| `NGINX_VERSION`               | Version tag for nginx                       | `1.28.0`                       |
+| `FRONTEND_VERSION`            | Version tag for frontend service            | `1.0.0`                        |
+| `DASH0_OTLP_ENDPOINT`         | Dash0 OTLP ingress                          | `ingress.eu-west-1.aws.dash0.com:4317` |
+| `DASH0_DATASET`               | Dash0 dataset                               | `default`                      |
+| `DASH0_AUTH_TOKEN`            | Dash0 auth token (for secret creation)      | `<your-dash0-auth-token>`      |
 
 Set these variables in your shell before running the deployment commands. See the deployment steps below for usage examples.
 
@@ -138,45 +137,42 @@ export SD_TAG=1.5.0
 ### Set environment variables for Storedog
 
 ```bash
-export DD_ENV=storedog-k8s
-export DD_VERSION_ADS=1.0.0
-export DD_VERSION_ADS_PYTHON=1.0.0
-export DD_VERSION_BACKEND=1.0.0
-export DD_VERSION_DISCOUNTS=1.0.0
-export DD_VERSION_NGINX=1.28.0
-export NEXT_PUBLIC_DD_VERSION_FRONTEND=1.0.0
+export DEPLOYMENT_ENVIRONMENT_NAME=storedog-k8s
+export ADS_VERSION=1.0.0
+export ADS_PYTHON_VERSION=1.0.0
+export BACKEND_VERSION=1.0.0
+export DISCOUNTS_VERSION=1.0.0
+export NGINX_VERSION=1.28.0
+export FRONTEND_VERSION=1.0.0
+export DASH0_OTLP_ENDPOINT=ingress.<region>.aws.dash0.com:4317
+export DASH0_DATASET=default
 ```
 
-The Datadog environment variable `DD_ENV` is set in two places. Update both values as needed. The commands below uses `envsubst` to update the variable values in place before applying the definition file.
+`DEPLOYMENT_ENVIRONMENT_NAME` becomes the `deployment.environment.name` resource attribute on every signal. The commands below use `envsubst` to substitute the variable values before applying the definition files.
 
-* The `datadog/datadog-agent.yaml` file on line 19.
-* The `storedog-app/configmaps/storedog-config.yaml` file on line 22.
+### Deploy the Dash0 operator
 
-> [!IMPORTANT]
-> These values should match.
-
-### Deploy the Datadog Operator
-
-1. Install the Datadog Operator with Helm:
+1. Install the Dash0 operator with Helm:
 
 ```bash
-helm repo add datadog https://helm.datadoghq.com
+helm repo add dash0-operator https://dash0hq.github.io/dash0-operator
 helm repo update
-helm install datadog-operator datadog/datadog-operator
+helm install dash0-operator dash0-operator/dash0-operator \
+  --namespace dash0-system --create-namespace
 ```
 
-2. Create a Kubernetes secret with your Datadog API and app keys:
+2. Create a Kubernetes secret with your Dash0 auth token:
 
 ```bash
-kubectl create secret generic datadog-secret \
-  --from-literal api-key=${DD_API_KEY} \
-  --from-literal app-key=${DD_APP_KEY}
+kubectl create secret generic dash0-secret \
+  --namespace dash0-system \
+  --from-literal token=${DASH0_AUTH_TOKEN}
 ```
 
-3. Apply the Datadog Agent definition and use `envsubst` to substitute the environment variable in the definition file.
+3. Apply the Dash0 operator configuration and monitoring resources, using `envsubst` to substitute the environment variables.
 
 ```bash
-envsubst < k8s-manifests/datadog/datadog-agent.yaml | kubectl apply -f -
+envsubst < k8s-manifests/dash0/dash0-monitoring.yaml | kubectl apply -n storedog -f -
 ```
 
 ### Deploy Cluster Setup and Storedog
@@ -202,18 +198,7 @@ kubectl create namespace storedog
 > [!IMPORTANT]
 > If you use a different namespace, be sure to change the namespace name in all commands.
 
-3. **Create Secrets for Datadog RUM:**
-
-The following command creates a Kubernetes secret with your Datadog RUM app id and client token keys:
-
-```bash
-kubectl create secret generic datadog-secret \
-  --from-literal=dd_application_id=${DD_APPLICATION_ID} \
-  --from-literal=dd_client_token=${DD_CLIENT_TOKEN} \
-  -n storedog
-```
-
-4. **Deploy the Storedog Application:**
+3. **Deploy the Storedog Application:**
 
 The following command deploys all application components.
 

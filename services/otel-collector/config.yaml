@@ -1,0 +1,153 @@
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+  file_storage:
+    directory: /var/lib/otelcol/queue
+    create_directory: true
+  docker_observer:
+    endpoint: unix:///var/run/docker.sock
+    include_all_containers: true
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+        cors:
+          allowed_origins:
+            - http://localhost
+            - http://localhost:*
+            - https://*
+
+  hostmetrics:
+    collection_interval: 30s
+    scrapers:
+      cpu:
+      load:
+      memory:
+      disk:
+      filesystem:
+      network:
+
+  docker_stats:
+    endpoint: unix:///var/run/docker.sock
+    collection_interval: 30s
+    metrics:
+      container.cpu.utilization:
+        enabled: true
+
+  postgresql:
+    endpoint: postgres:5432
+    username: ${env:POSTGRES_USER}
+    password: ${env:POSTGRES_PASSWORD}
+    databases:
+      - postgres
+    tls:
+      insecure: true
+    collection_interval: 30s
+
+  redis:
+    endpoint: redis:6379
+    collection_interval: 30s
+
+  nginx:
+    endpoint: http://service-proxy:81/nginx_status/
+    collection_interval: 30s
+
+  # One filelog receiver per running container, so stdout logs carry the same
+  # service identity as the OTLP telemetry of that service. The service name
+  # comes from the `storedog.service.name` container label set in the compose
+  # files; containers without that label are skipped.
+  receiver_creator/containers:
+    watch_observers: [docker_observer]
+    receivers:
+      filelog:
+        rule: type == "container" and port == 0 and "storedog.service.name" in labels
+        resource_attributes:
+          service.name: '`labels["storedog.service.name"]`'
+          container.name: '`name`'
+          container.id: '`container_id`'
+          container.image.name: '`image`'
+        config:
+          include:
+            - /var/lib/docker/containers/`container_id`/*-json.log
+          include_file_path: true
+          operators:
+            - type: json_parser
+              parse_from: body
+              timestamp:
+                parse_from: attributes.time
+                layout: '%Y-%m-%dT%H:%M:%S.%fZ'
+            - type: move
+              from: attributes.log
+              to: body
+
+  filelog/postgres:
+    include:
+      - /var/log/pg_log/postgresql*.json
+    include_file_path: true
+    operators:
+      - type: json_parser
+        parse_from: body
+    resource:
+      service.name: store-db
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+    spike_limit_mib: 128
+
+  batch:
+    send_batch_size: 1024
+    send_batch_max_size: 2048
+    timeout: 5s
+
+  resourcedetection:
+    detectors: [env, system, docker]
+    system:
+      hostname_sources: [os]
+    override: false
+
+  resource/deployment:
+    attributes:
+      - key: deployment.environment.name
+        value: ${env:DEPLOYMENT_ENVIRONMENT_NAME}
+        action: upsert
+      - key: service.namespace
+        value: storedog
+        action: upsert
+
+exporters:
+  otlp/dash0:
+    endpoint: ${env:DASH0_OTLP_ENDPOINT}
+    headers:
+      Authorization: Bearer ${env:DASH0_AUTH_TOKEN}
+      Dash0-Dataset: ${env:DASH0_DATASET}
+    compression: gzip
+    timeout: 30s
+    retry_on_failure:
+      enabled: true
+    sending_queue:
+      enabled: true
+      num_consumers: 10
+      queue_size: 5000
+      storage: file_storage
+
+service:
+  extensions: [health_check, file_storage, docker_observer]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resourcedetection, resource/deployment, batch]
+      exporters: [otlp/dash0]
+    metrics:
+      receivers: [otlp, hostmetrics, docker_stats, postgresql, redis, nginx]
+      processors: [memory_limiter, resourcedetection, resource/deployment, batch]
+      exporters: [otlp/dash0]
+    logs:
+      receivers: [otlp, receiver_creator/containers, filelog/postgres]
+      processors: [memory_limiter, resourcedetection, resource/deployment, batch]
+      exporters: [otlp/dash0]

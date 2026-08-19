@@ -27,13 +27,8 @@ spec:
       labels:
         app: store-frontend-api
         team: frontend
-      annotations:
-        ad.datadoghq.com/frontend.logs: '[{"source": "nodejs", "auto_multi_line_detection": true}]'
     spec:
       volumes:
-        - name: apmsocketpath
-          hostPath:
-            path: /var/run/datadog/
         - name: feature-flags-config
           configMap:
             name: feature-flags-config
@@ -48,6 +43,35 @@ spec:
             - containerPort: 3000
           command: ["npm", "run", "prod"]
           env:
+            - name: DEPLOYMENT_ENVIRONMENT_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: DEPLOYMENT_ENVIRONMENT_NAME
+            - name: OTEL_SERVICE_NAME
+              value: store-frontend-api
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.namespace=storedog,service.version=${FRONTEND_VERSION},deployment.environment.name=$(DEPLOYMENT_ENVIRONMENT_NAME)
+            - name: NEXT_PUBLIC_DEPLOYMENT_ENVIRONMENT_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: DEPLOYMENT_ENVIRONMENT_NAME
+            - name: NEXT_PUBLIC_FRONTEND_VERSION
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: NEXT_PUBLIC_FRONTEND_VERSION
+            - name: NEXT_PUBLIC_OTEL_SERVICE_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: NEXT_PUBLIC_OTEL_SERVICE_NAME
+            - name: NEXT_PUBLIC_OTEL_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: NEXT_PUBLIC_OTEL_ENDPOINT
             - name: NEXT_PUBLIC_ADS_ROUTE
               valueFrom:
                 configMapKeyRef:
@@ -88,46 +112,6 @@ spec:
                 configMapKeyRef:
                   name: storedog-config
                   key: NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN
-            - name: NEXT_PUBLIC_DD_VERSION_FRONTEND
-              valueFrom:
-                configMapKeyRef:
-                  name: storedog-config
-                  key: NEXT_PUBLIC_DD_VERSION_FRONTEND
-            - name: NEXT_PUBLIC_DD_ENV
-              valueFrom:
-                configMapKeyRef:
-                  name: storedog-config
-                  key: DD_ENV
-            - name: NEXT_PUBLIC_DD_APPLICATION_ID
-              valueFrom:
-                secretKeyRef:
-                  name: datadog-secret
-                  key: dd_application_id
-            - name: NEXT_PUBLIC_DD_CLIENT_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: datadog-secret
-                  key: dd_client_token
-            - name: DD_ENV
-              valueFrom:
-                configMapKeyRef:
-                  name: storedog-config
-                  key: DD_ENV
-            - name: DD_SERVICE
-              value: store-frontend-api
-            - name: DD_VERSION
-              valueFrom:
-                configMapKeyRef:
-                  name: storedog-config
-                  key: NEXT_PUBLIC_DD_VERSION_FRONTEND
-            - name: DD_RUNTIME_METRICS_ENABLED
-              value: "true"
-            - name: DD_PROFILING_ENABLED
-              value: "true"
-            - name: DD_PROFILING_ALLOCATION_ENABLED
-              value: "true"
-            - name: DD_PROFILING_TIMELINE_ENABLED
-              value: "true"
           resources:
             requests:
               memory: "256Mi"
@@ -135,8 +119,6 @@ spec:
             limits:
               memory: "2Gi"
           volumeMounts:
-            - name: apmsocketpath
-              mountPath: /var/run/datadog
             - name: feature-flags-config
               mountPath: /app/featureFlags.config.json
               subPath: featureFlags.config.json

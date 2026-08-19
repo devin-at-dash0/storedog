@@ -16,17 +16,17 @@ The Python service is a Flask application that uses SQLAlchemy to connect to a P
 
 The Python service can be used to run two ads services and split traffic between them. The amount of traffic sent to each service is set with a percent value. For more information, see the [README.md](../README.md#a/b-testing-ads-services-optional) file in the root of this repo.
 
-### Datadog configuration
+### OpenTelemetry configuration
 
 #### Logs
 
-Logging is configured in the `docker-compose.yml` file along with the Datadog Agent.
+Container logs are collected by the OpenTelemetry Collector defined in the `docker-compose.yml` file.
 
-#### APM
+#### Traces and metrics
 
-The `ddtrace` library is used to instrument the Python service. The `ddtrace` library is installed in the `requirements.txt` file. The `ddtrace-run` command is used to run the service in the `Dockerfile`.
+The OpenTelemetry Python distribution instruments the service. The `opentelemetry-distro` and instrumentation packages are installed in the `requirements.txt` file, and the service is started with `opentelemetry-instrument` in the `Dockerfile`.
 
-Log injection is enabled by default in the trace library, but the logs are formatted in the `ads.py` file.
+Trace context is injected into logs by `opentelemetry-instrumentation-logging`, and the logs are formatted in the `ads.py` file.
 
 ### Endpoints (Python)
 
@@ -154,27 +154,22 @@ To use the Python ads service, replace the `ads` definition with the following i
     image: ghcr.io/datadog/storedog/ads-python:${STOREDOG_IMAGE_VERSION:-latest}
     build: # Only used if building from source in development
       context: ./services/ads/python
-    command: wait-for-it postgres:5432 -- ddtrace-run flask run --port=3030 --host=0.0.0.0
+    command: wait-for-it postgres:5432 -- opentelemetry-instrument flask run --port=3030 --host=0.0.0.0
     depends_on:
       - postgres
-      - dd-agent
+      - otel-collector
     environment:
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_HOST=postgres
-      - DD_AGENT_HOST=dd-agent
-      - DD_ENV=${DD_ENV:-production}
-      - DD_SERVICE=store-ads-python
-      - DD_VERSION=${DD_VERSION_ADS_PYTHON:-1.0.0}
-      - DD_PROFILING_ENABLED=true
-      - DD_PROFILING_TIMELINE_ENABLED=true
-      - DD_PROFILING_ALLOCATION_ENABLED=true
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      - OTEL_SERVICE_NAME=store-ads-python
+      - OTEL_RESOURCE_ATTRIBUTES=service.namespace=storedog,service.version=${ADS_PYTHON_VERSION:-1.0.0},deployment.environment.name=${DEPLOYMENT_ENVIRONMENT_NAME:-development}
     volumes: # Only used in development
       - ./services/ads/python:/app
     networks:
       - storedog-network
-    labels:
-      com.datadoghq.ad.logs: '[{"source": "python"}]'
 ```
 
 #### Kubernetes
@@ -211,13 +206,7 @@ spec:
       labels:
         app: store-ads
         team: advertisements
-      annotations:
-        ad.datadoghq.com/ads.logs: '[{"source": "python"}]'
     spec:
-      volumes:
-        - name: apmsocketpath
-          hostPath:
-            path: /var/run/datadog/
       initContainers:
         - name: wait-for-db
           image: busybox:1.37.0
@@ -243,23 +232,15 @@ spec:
                 configMapKeyRef:
                   name: storedog-config
                   key: DB_HOST
-            - name: DD_ENV
+            - name: DEPLOYMENT_ENVIRONMENT_NAME
               valueFrom:
                 configMapKeyRef:
                   name: storedog-config
-                  key: DD_ENV
-            - name: DD_SERVICE
+                  key: DEPLOYMENT_ENVIRONMENT_NAME
+            - name: OTEL_SERVICE_NAME
               value: store-ads
-            - name: DD_VERSION
-              value: ${DD_VERSION_ADS}
-            - name: DD_RUNTIME_METRICS_ENABLED
-              value: "true"
-            - name: DD_PROFILING_ENABLED
-              value: "true"
-            - name: DD_PROFILING_ALLOCATION_ENABLED
-              value: "true"
-            - name: DD_PROFILING_TIMELINE_ENABLED
-              value: "true"
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.namespace=storedog,service.version=${ADS_VERSION},deployment.environment.name=$(DEPLOYMENT_ENVIRONMENT_NAME)
           resources:
             requests:
               memory: "256Mi"
@@ -267,7 +248,4 @@ spec:
             limits:
               memory: "512Mi"
               cpu: "400m"
-          volumeMounts:
-            - name: apmsocketpath
-              mountPath: /var/run/datadog
 ```
